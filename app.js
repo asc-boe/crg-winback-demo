@@ -206,8 +206,11 @@ const LS=(()=>{try{const s=window.localStorage;s.setItem('_t','1');s.removeItem(
   function demobar(active) {
     const pendingAll = S.requests.filter((r) => r.status === "pending").length;
     const amPending = S.requests.filter((r) => r.status === "pending" && r.amId === ui.am).length;
-    const bOpts = Object.values(D.brands).map((br) => `<optgroup label="${esc(br.name)}">${D.branches.filter((b) => b.brand === br.code).map((b) => `<option value="${b.code}" ${b.code === ui.branch ? "selected" : ""}>${b.code} · ${esc(titleCase(b.name))}</option>`).join("")}</optgroup>`).join("");
-    const aOpts = AMS.map((m) => `<option value="${m.id}" ${m.id === ui.am ? "selected" : ""}>${esc(brandName(m.brand))} · ${esc(m.name)}${m.brandLevel ? " (ผจก.แบรนด์)" : ""}</option>`).join("");
+    const isArea = active === "area";
+    const curBrand = isArea ? (AMS.find((m) => m.id === ui.am) || AMS[0]).brand : (BR[ui.branch] || D.branches[0]).brand;
+    const brOpts = Object.values(D.brands).filter((br) => !isArea || AMS.some((m) => m.brand === br.code)).map((br) => `<option value="${br.code}" ${br.code === curBrand ? "selected" : ""}>${esc(br.name)}</option>`).join("");
+    const bOpts = D.branches.filter((b) => b.brand === curBrand).map((b) => `<option value="${b.code}" ${b.code === ui.branch ? "selected" : ""}>${b.code} · ${esc(titleCase(b.name))}</option>`).join("");
+    const aOpts = AMS.filter((m) => m.brand === curBrand).map((m) => `<option value="${m.id}" ${m.id === ui.am ? "selected" : ""}>${esc(brandName(m.brand))} · ${esc(m.name)}${m.brandLevel ? " (ผจก.แบรนด์)" : ""}</option>`).join("");
     const unread = S.notes.length;
     document.getElementById("demobar").innerHTML = `
       <span class="tag">มุมมอง</span>
@@ -217,9 +220,15 @@ const LS=(()=>{try{const s=window.localStorage;s.setItem('_t','1');s.removeItem(
       <a href="#/cch" class="${active === "cch" ? "on" : ""}">Report CCH${pendingAll ? `<span class="badge">${pendingAll}</span>` : ""}</a>
       <a href="#/inbox" class="${active === "inbox" ? "on" : ""}">กล่องแจ้งเตือน<span class="badge">${unread}</span></a>
       <span class="sp"></span>
-      ${active === "branch" || active === "pos" ? `<select id="selBranch" title="เลือกสาขา (ระบบจริง: ตามบัญชีที่ล็อกอิน)">${bOpts}</select>` : ""}
-      ${active === "area" ? `<select id="selAm" title="เลือกผู้จัดการเขต (ระบบจริง: ตามบัญชีที่ล็อกอิน)">${aOpts}</select>` : ""}
+      ${active === "branch" || active === "pos" || isArea ? `<select id="selBrand" title="เลือกแบรนด์" aria-label="เลือกแบรนด์">${brOpts}</select>` : ""}
+      ${active === "branch" || active === "pos" ? `<select id="selBranch" aria-label="เลือกสาขา" title="เลือกสาขา (ระบบจริง: ตามบัญชีที่ล็อกอิน)">${bOpts}</select>` : ""}
+      ${active === "area" ? `<select id="selAm" aria-label="เลือกผู้จัดการเขต" title="เลือกผู้จัดการเขต (ระบบจริง: ตามบัญชีที่ล็อกอิน)">${aOpts}</select>` : ""}
       <a href="#" id="reset" title="ล้างข้อมูลและสร้างข้อมูลจำลองใหม่">↺ รีเซ็ต</a>`;
+    const sbr = document.getElementById("selBrand"); if (sbr) sbr.onchange = () => {
+      if (isArea) { const m = AMS.find((x) => x.brand === sbr.value); if (m) { ui.am = m.id; LS.setItem("wb.am", ui.am); } }
+      else { const b = D.branches.find((x) => x.brand === sbr.value); if (b) { ui.branch = b.code; LS.setItem("wb.branch", ui.branch); ui.reason = null; ui.showCoupon = null; } }
+      render();
+    };
     const sb = document.getElementById("selBranch"); if (sb) sb.onchange = () => { ui.branch = sb.value; LS.setItem("wb.branch", ui.branch); ui.reason = null; ui.showCoupon = null; render(); };
     const sa = document.getElementById("selAm"); if (sa) sa.onchange = () => { ui.am = sa.value; LS.setItem("wb.am", ui.am); render(); };
     document.getElementById("reset").onclick = (e) => { e.preventDefault(); if (true) { LS.removeItem(KEY); S = load(); save(); ui.showCoupon = null; render(); toast("รีเซ็ตข้อมูลจำลองแล้ว"); } };
